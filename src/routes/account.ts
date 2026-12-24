@@ -1,9 +1,10 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { checkPassword, createAuthToken, createSession, endSession, hashPassword, sessionDays, useAuthToken } from '../auth.ts';
+import { art } from '../art.ts';
 import { config } from '../config.ts';
 import { many, one, pool, type Row, tx } from '../db.ts';
 import { html } from '../html.ts';
-import { formatDate, isLang, type Key, type Lang, occupations, pick } from '../i18n.ts';
+import { accountTypes, formatDate, isLang, type Key, type Lang, occupations, pick } from '../i18n.ts';
 import { notify } from '../mail.ts';
 import { deleteScriptsOf } from '../scripts.ts';
 import { sweepFiles } from '../storage.ts';
@@ -29,17 +30,27 @@ async function sendVerify(user: Row, lang: Lang, next = '') {
   return notify(user.email, lang, 'm_verify_s', 'm_verify_b', { url });
 }
 
+const typeChoice = (value: string, e: Errors, t: T) => html`<fieldset class="field"><legend>${t('accountType')}</legend><div class="types">
+  ${accountTypes.map((k) => html`<label class="type">${art(k === 'writer' ? 'history' : 'drama', `type-${k}`)}<input type="radio" name="account_type" value="${k}" required${value === k && html` checked`}${e.account_type && html` aria-invalid="true"`}>
+    <strong>${t(`type_${k}`)}</strong><span>${t(`type_${k}_hint`)}</span></label>`)}</div>
+  ${e.account_type && html`<span class="error">${e.account_type}</span>`}<span class="hint">${t('typeChange')}</span></fieldset>`;
+
+/** Сценаристу вопрос о занятии не нужен: ответ уже известен, поле скрывает CSS. */
+const occupationOf = (f: Form) => (f.str('account_type') === 'writer' ? 'screenwriter' : f.str('occupation'));
+
 const profileFields = (v: (n: string) => string, e: Errors, t: T) => html`
+  ${typeChoice(v('account_type'), e, t)}
   <div class="pair">${field('first_name', t('firstName'), { value: v('first_name'), error: e.first_name, required: true, autocomplete: 'given-name', max: 80 })}
   ${field('last_name', t('lastName'), { value: v('last_name'), error: e.last_name, required: true, autocomplete: 'family-name', max: 80 })}</div>
-  ${select('occupation', t('occupation'), options('occ', occupations, t), { value: v('occupation'), empty: t('choose'), error: e.occupation, required: true })}
+  <div class="for-reader">${select('occupation', t('occupation'), options('occ', occupations.filter((o) => o !== 'screenwriter'), t), { value: v('occupation'), empty: t('choose'), error: e.occupation })}</div>
   <div class="pair">${field('city', t('city'), { value: v('city'), optional: t('optional'), autocomplete: 'address-level2', max: 80 })}
   ${field('phone', t('phone'), { type: 'tel', value: v('phone'), optional: t('optional'), autocomplete: 'tel', max: 40 })}</div>`;
 
 function checkProfile(f: Form, t: T): Errors {
   const e: Errors = {};
   for (const n of ['first_name', 'last_name']) if (!f.has(n)) e[n] = t('err_required');
-  if (!occupations.includes(f.str('occupation'))) e.occupation = t('err_required');
+  if (!accountTypes.some((k) => k === f.str('account_type'))) e.account_type = t('err_type');
+  else if (!occupations.includes(occupationOf(f))) e.occupation = t('err_required');
   return e;
 }
 
@@ -53,10 +64,12 @@ export default async function accountRoutes(app: FastifyInstance) {
   // ---- Регистрация ----
   const registerPage = (req: Req, f = new Form({}), e: Errors = {}) => {
     const t = translator(req.lang), base = `/${req.lang}`;
+    // Кто пришёл со страницы подачи, скорее всего сценарист.
+    const type = f.str('account_type') || (safeNext(req.query.next).endsWith('/submit') ? 'writer' : '');
     const doc = (page: string) => html` (<a href="${base}/${page}" target="_blank">${t('read')}</a>)`;
     return layout(req, html`<div class="narrow"><h1>${t('register')}</h1>${errorSummary(e, t)}
       <form method="post" class="form"><input type="hidden" name="next" value="${safeNext(f.str('next') || req.query.next)}">
-        ${profileFields((n) => f.str(n), e, t)}
+        ${profileFields((n) => (n === 'account_type' ? type : f.str(n)), e, t)}
         ${field('email', t('email'), { type: 'email', value: f.str('email'), error: e.email, required: true, autocomplete: 'email', hint: t('contactsPrivate') })}
         ${field('password', t('password'), { type: 'password', error: e.password, required: true, autocomplete: 'new-password', hint: t('passwordHint') })}
         ${check('consent_data', html`${t('consentData')}${doc('privacy')}`, { error: e.consent_data, required: true, checked: f.has('consent_data') })}
@@ -82,14 +95,14 @@ export default async function accountRoutes(app: FastifyInstance) {
     const hash = await hashPassword(password);
     const user = await tx(async (db) => {
       const row = await one(
-        `insert into users (email, password_hash, first_name, last_name, phone, city, occupation, locale)
-         values ($1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,$8) on conflict (email) do nothing returning *`,
-        [email, hash, f.str('first_name', 80), f.str('last_name', 80), f.str('phone', 40), f.str('city', 80), f.str('occupation'), req.lang], db);
+        `insert into users (email, password_hash, first_name, last_name, phone, city, occupation, locale, account_type)
+         values ($1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,$8,$9) on conflict (email) do nothing returning *`,
+        [email, hash, f.str('first_name', 80), f.str('last_name', 80), f.str('phone', 40), f.str('city', 80), occupationOf(f), req.lang, f.str('account_type')], db);
       if (row) await db.query(`insert into consents (user_id, kind, doc_version) values ($1,'personal_data',$2), ($1,'terms',$2)`, [row.id, config.docVersion]);
       return row;
     });
     // Ответ одинаковый, занят адрес или нет: иначе форма выдавала бы, кто зарегистрирован.
-    const next = safeNext(f.str('next'));
+    const next = safeNext(f.str('next')) || `/${req.lang}/${f.str('account_type') === 'writer' ? 'submit' : 'library'}`;
     if (user) await sendVerify(user, req.lang, next);
     else await notify(email, req.lang, 'm_exists_s', 'm_exists_b', { url: `${config.baseUrl}/${req.lang}/login` });
     return send(reply, mailSent(req, email, 'checkMailVerify'));
@@ -211,14 +224,16 @@ export default async function accountRoutes(app: FastifyInstance) {
         many('select * from submissions where user_id = $1 order by created_at desc', [u.id]),
         many('select * from consents where user_id = $1 and revoked_at is null order by kind', [u.id]),
       ]);
+      // Сценаристу важнее его заявки, читателю его скачивания.
+      const submissionsPart = html`<section><h2>${t('mySubmissions')}</h2>
+          ${table([t('a_number'), t('title'), t('status'), t('date')], submissions.map((s) => [s.number, html`<a href="${base}/account/submissions/${s.id}">${pick(s, 'title', req.lang)}</a>`, statusBadge(s, t), formatDate(s.updated_at, req.lang)]), t('noSubmissions'))}
+          <a class="btn quiet" href="${base}/submit">${t('submitNav')}</a></section>`;
+      const downloadsPart = html`<section><h2>${t('myDownloads')}</h2>
+          ${table([t('title'), t('date')], downloads.map((d) => [d.published_at ? html`<a href="${base}/scripts/${d.slug}">${d.script_title}</a>` : d.script_title, formatDate(d.created_at, req.lang, true)]), t('noDownloads'))}</section>`;
       return layout(req, html`<h1>${t('account')}</h1>${errorSummary(e, t)}
         ${!u.email_verified_at && html`<p class="note">${t('verifyNeeded')} <a href="${base}/check-mail">${t('resend')}</a></p>`}
-        <section><h2>${t('mySubmissions')}</h2>
-          ${table([t('a_number'), t('title'), t('status'), t('date')], submissions.map((s) => [s.number, html`<a href="${base}/account/submissions/${s.id}">${pick(s, 'title', req.lang)}</a>`, statusBadge(s, t), formatDate(s.updated_at, req.lang)]), t('noSubmissions'))}
-          <a class="btn quiet" href="${base}/submit">${t('submitNav')}</a></section>
-        <section><h2>${t('myDownloads')}</h2>
-          ${table([t('title'), t('date')], downloads.map((d) => [d.published_at ? html`<a href="${base}/scripts/${d.slug}">${d.script_title}</a>` : d.script_title, formatDate(d.created_at, req.lang, true)]), t('noDownloads'))}</section>
-        <section class="narrow"><h2>${t('profile')}</h2><p>${u.email}</p>
+        ${u.account_type === 'writer' ? [submissionsPart, downloadsPart] : [downloadsPart, submissions.length > 0 && submissionsPart]}
+        <section class="narrow"><h2>${t('profile')}</h2><p>${t(`type_${u.account_type}` as Key)}, ${u.email}</p>
           <form method="post" action="${base}/account" class="form">${profileFields((n) => (f ? f.str(n) : (u[n] ?? '')), e, t)}
           <button class="btn">${t('save')}</button></form></section>
         <section class="narrow"><h2>${t('myData')}</h2>
@@ -234,15 +249,15 @@ export default async function accountRoutes(app: FastifyInstance) {
     own.post('/account', async (req: Req, reply) => {
       const f = await readForm(req), e = checkProfile(f, translator(req.lang));
       if (Object.keys(e).length) return send(reply, await accountPage(req, f, e), 422);
-      await pool.query(`update users set first_name=$2, last_name=$3, phone=nullif($4,''), city=nullif($5,''), occupation=$6, locale=$7 where id=$1`,
-        [req.user!.id, f.str('first_name', 80), f.str('last_name', 80), f.str('phone', 40), f.str('city', 80), f.str('occupation'), req.lang]);
+      await pool.query(`update users set first_name=$2, last_name=$3, phone=nullif($4,''), city=nullif($5,''), occupation=$6, locale=$7, account_type=$8 where id=$1`,
+        [req.user!.id, f.str('first_name', 80), f.str('last_name', 80), f.str('phone', 40), f.str('city', 80), occupationOf(f), req.lang, f.str('account_type')]);
       return reply.redirect(`/${req.lang}/account?ok=saved`, 303);
     });
 
     own.get('/account/data', async (req: Req, reply) => {
       const id = req.user!.id;
       const data = {
-        profile: await one('select email, first_name, last_name, phone, city, occupation, role, locale, email_verified_at, last_login_at, created_at from users where id = $1', [id]),
+        profile: await one('select email, first_name, last_name, phone, city, account_type, occupation, role, locale, email_verified_at, last_login_at, created_at from users where id = $1', [id]),
         consents: await many('select kind, doc_version, granted_at, revoked_at from consents where user_id = $1', [id]),
         downloads: await many('select script_title, created_at from downloads where user_id = $1 order by created_at', [id]),
         submissions: await many(`select s.number, s.status, s.title_kk, s.title_ru, s.title_en, s.logline, s.synopsis, s.authors, s.language, s.format, s.genres, s.film_year, s.director, s.studio, s.film_url,

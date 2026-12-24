@@ -20,7 +20,7 @@ async function source(kind: ExportKind, lang: Lang, t: T): Promise<{ rows: Row[]
       columns: [
         { head: t('lastName'), width: 20, value: (r) => r.last_name }, { head: t('firstName'), width: 20, value: (r) => r.first_name },
         { head: t('email'), width: 30, value: (r) => r.email }, { head: t('phone'), width: 18, value: (r) => r.phone },
-        { head: t('city'), width: 16, value: (r) => r.city }, { head: t('occupation'), width: 18, value: (r) => code('occ', r.occupation) },
+        { head: t('city'), width: 16, value: (r) => r.city }, { head: t('a_type'), width: 14, value: (r) => code('type', r.account_type) }, { head: t('occupation'), width: 18, value: (r) => code('occ', r.occupation) },
         { head: t('a_role'), width: 16, value: (r) => code('role', r.role) }, { head: t('a_language'), width: 12, value: (r) => r.locale },
         { head: t('a_registered'), width: 18, value: (r) => r.created_at }, { head: t('a_verified'), width: 18, value: (r) => r.email_verified_at },
         { head: t('a_consent_personal_data'), width: 18, value: (r) => r.consent }, { head: t('a_lastLogin'), width: 18, value: (r) => r.last_login_at },

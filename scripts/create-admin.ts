@@ -22,7 +22,7 @@ if (existing) {
     rl.close();
   }
   if (password.length < 10) { console.error('Пароль короче 10 символов'); process.exit(1); }
-  await pool.query(`insert into users (email, password_hash, first_name, last_name, occupation, role, email_verified_at) values ($1,$2,$3,$4,'other','admin',now())`,
+  await pool.query(`insert into users (email, password_hash, first_name, last_name, occupation, account_type, role, email_verified_at) values ($1,$2,$3,$4,'other','reader','admin',now())`,
     [email, await hashPassword(password), first, last]);
   console.log(`${email}: администратор создан`);
 }

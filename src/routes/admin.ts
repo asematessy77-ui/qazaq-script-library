@@ -49,14 +49,14 @@ export default async function adminRoutes(app: FastifyInstance) {
     const t = translator(req.lang), base = `/${req.lang}/admin`;
     const [n, queue, popular] = await Promise.all([
       one(`select (select count(*) from submissions where status in ('new','review','needs_info') and withdrawn_at is null) as queue,
-        (select count(*) from scripts where published_at is not null) as scripts, (select count(*) from users) as users,
+        (select count(*) from scripts where published_at is not null) as scripts, (select count(*) from users) as users, (select count(*) from users where account_type = 'writer') as writers,
         (select count(*) from downloads) as downloads, (select count(*) from downloads where created_at > now() - interval '30 days') as downloads30`),
       many(`select * from submissions where status in ('new','review') and withdrawn_at is null order by updated_at limit 10`),
       many(`${scriptSelect} where s.published_at is not null and exists (select 1 from downloads d where d.script_id = s.id) order by downloads desc limit 5`),
     ]);
     const stat = (label: string, value: number, note = '') => html`<div><dt>${label}</dt><dd>${value}</dd>${note && html`<dd class="hint">${note}</dd>`}</div>`;
     return send(reply, adminPage(req, t('a_overview'), html`
-      <dl class="stats">${stat(t('a_queue'), n!.queue)}${stat(t('a_scripts'), n!.scripts, t('a_published').toLowerCase())}${stat(t('a_users'), n!.users)}${stat(t('a_downloads'), n!.downloads, `${t('a_last30')}: ${n!.downloads30}`)}</dl>
+      <dl class="stats">${stat(t('a_queue'), n!.queue)}${stat(t('a_scripts'), n!.scripts, t('a_published').toLowerCase())}${stat(t('a_users'), n!.users, `${t('a_writers')}: ${n!.writers}`)}${stat(t('a_downloads'), n!.downloads, `${t('a_last30')}: ${n!.downloads30}`)}</dl>
       <h2>${t('a_queue')}</h2>${submissionTable(req, queue)}
       <h2>${t('a_popular')}</h2>${table([t('title'), t('downloadsCount')], popular.map((s) => [html`<a href="${base}/scripts/${s.id}">${pick(s, 'title', req.lang)}</a>`, s.downloads]), t('a_empty'))}`));
   });
@@ -284,9 +284,9 @@ export default async function adminRoutes(app: FastifyInstance) {
       const t = translator(req.lang), q = query(req, 'q'), page = pageNumber(query(req, 'page'));
       const rows = await many(`select u.*, (select count(*) from downloads d where d.user_id = u.id) as downloads, count(*) over () as total from users u
         where $1 = '' or norm(first_name || ' ' || last_name || ' ' || email || ' ' || coalesce(phone, '')) like norm($2) order by created_at desc, id limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, [q, like(q)]);
-      return send(reply, adminPage(req, t('a_users'), html`${search(req, q)}${table([t('a_name'), t('email'), t('occupation'), t('a_role'), t('a_registered'), t('downloadsCount')], rows.map((u) => [
+      return send(reply, adminPage(req, t('a_users'), html`${search(req, q)}${table([t('a_name'), t('email'), t('a_type'), t('occupation'), t('a_role'), t('a_registered'), t('downloadsCount')], rows.map((u) => [
         html`<a href="/${req.lang}/admin/users/${u.id}">${u.first_name} ${u.last_name}</a>${u.blocked_at && html` <span class="status s-rejected">${t('a_blocked')}</span>`}`,
-        html`${u.email}${!u.email_verified_at && html`<br><span class="hint">${t('a_unverified')}</span>`}`, t(`occ_${u.occupation}` as Key), t(`role_${u.role}` as Key), formatDate(u.created_at, req.lang), u.downloads]), t('a_empty'))}${pager(req, page, Math.ceil((rows[0]?.total ?? 0) / PER_PAGE))}`));
+        html`${u.email}${!u.email_verified_at && html`<br><span class="hint">${t('a_unverified')}</span>`}`, t(`type_${u.account_type}` as Key), t(`occ_${u.occupation}` as Key), t(`role_${u.role}` as Key), formatDate(u.created_at, req.lang), u.downloads]), t('a_empty'))}${pager(req, page, Math.ceil((rows[0]?.total ?? 0) / PER_PAGE))}`));
     });
 
     adm.get('/users/:id', async (req: Req, reply) => {
@@ -295,7 +295,7 @@ export default async function adminRoutes(app: FastifyInstance) {
       if (!u) throw new HttpError(404);
       const [consents, downloads, submissions] = await Promise.all([
         many('select * from consents where user_id = $1 order by id', [id]), many('select * from downloads where user_id = $1 order by id desc limit 100', [id]), many('select * from submissions where user_id = $1 order by number desc', [id])]);
-      const facts: [string, unknown][] = [[t('email'), u.email], ['', u.email_verified_at ? t('a_verified') : t('a_unverified')], [t('phone'), u.phone], [t('city'), u.city], [t('occupation'), t(`occ_${u.occupation}` as Key)],
+      const facts: [string, unknown][] = [[t('email'), u.email], ['', u.email_verified_at ? t('a_verified') : t('a_unverified')], [t('phone'), u.phone], [t('city'), u.city], [t('a_type'), t(`type_${u.account_type}` as Key)], [t('occupation'), t(`occ_${u.occupation}` as Key)],
         [t('a_registered'), formatDate(u.created_at, req.lang, true)], [t('a_lastLogin'), formatDate(u.last_login_at, req.lang, true)]];
       return send(reply, adminPage(req, `${u.first_name} ${u.last_name}`, html`<div class="split"><div>
         <dl class="facts">${facts.filter(([, v]) => v).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>

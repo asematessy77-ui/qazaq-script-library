@@ -38,7 +38,7 @@ const lastMail = async (to: string) => {
 };
 const link = (mail: string) => /https?:\/\/\S+/.exec(mail)![0];
 const password = 'очень-длинный пароль';
-const profile = { first_name: 'Айгүл', last_name: 'Тестова', occupation: 'student', phone: '+7 700 000 00 01', city: 'Алматы' };
+const profile = { first_name: 'Айгүл', last_name: 'Тестова', account_type: 'reader', occupation: 'student', phone: '+7 700 000 00 01', city: 'Алматы' };
 
 async function signUp(email: string) {
   const b = new Browser();
@@ -49,7 +49,7 @@ async function signUp(email: string) {
   return b;
 }
 async function staff(email: string, role: string) {
-  await pool.query(`insert into users (email, password_hash, first_name, last_name, occupation, role, email_verified_at) values ($1,$2,'Штат',$3,'other',$3,now())`, [email, await hashPassword(password), role]);
+  await pool.query(`insert into users (email, password_hash, first_name, last_name, occupation, account_type, role, email_verified_at) values ($1,$2,'Штат',$3,'other','reader',$3,now())`, [email, await hashPassword(password), role]);
   const b = new Browser();
   assert.equal((await b.post('/ru/login', { email, password })).status, 303);
   return b;
@@ -93,6 +93,21 @@ test('регистрация требует согласий и не выдаё�
   assert.equal(first.text, second.text);
   assert.match(await lastMail('dup@example.com'), /уже есть аккаунт/);
   assert.equal((await many(`select kind from consents c join users u on u.id = c.user_id where email = 'dup@example.com'`)).length, 2);
+});
+
+test('при регистрации выбирают: читатель или сценарист', async () => {
+  const b = new Browser(), base = { ...profile, password, consent_data: '1', consent_terms: '1' };
+  assert.match((await b.get('/kk/register')).text, /Оқырман[\s\S]*Сценарист/);
+  for (const account_type of ['', 'admin']) assert.equal((await b.post('/ru/register', { ...base, account_type, email: 'type@example.com' })).status, 422);
+  assert.equal((await b.post('/ru/register', { ...base, occupation: '', email: 'type@example.com' })).status, 422, 'читатель указывает занятие');
+  await b.post('/ru/register', { ...base, account_type: 'writer', occupation: '', email: 'writer@example.com' });
+  const u = (await one(`select account_type, occupation, role from users where email = 'writer@example.com'`))!;
+  assert.deepEqual([u.account_type, u.occupation, u.role], ['writer', 'screenwriter', 'user']);
+  assert.match(decodeURIComponent(await lastMail('writer@example.com')), /next=\/ru\/submit/);
+  const reader = await signUp('plain@example.com');
+  assert.doesNotMatch((await reader.get('/ru/account')).text, /Мои заявки/);
+  await reader.post('/ru/account', { ...profile, account_type: 'writer' });
+  assert.match((await reader.get('/ru/account')).text, /Мои заявки/);
 });
 
 test('чужой Origin, внешний next и закрытые разделы отклоняются', async () => {

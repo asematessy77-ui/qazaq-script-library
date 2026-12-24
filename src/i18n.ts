@@ -104,6 +104,13 @@ const dict = {
   lastName: ['Тегі', 'Фамилия', 'Last name'],
   phone: ['Телефон', 'Телефон', 'Phone'],
   city: ['Қала', 'Город', 'City'],
+  accountType: ['Сіз кімсіз?', 'Кто вы?', 'Who are you?'],
+  type_reader: ['Оқырман', 'Читатель', 'Reader'],
+  type_writer: ['Сценарист', 'Сценарист', 'Screenwriter'],
+  type_reader_hint: ['Сценарий оқып, жүктеймін', 'Читаю и скачиваю сценарии', 'I read and download scripts'],
+  type_writer_hint: ['Өз сценарийімді жариялаймын', 'Публикую свои сценарии', 'I publish my own scripts'],
+  typeChange: ['Кейін профильде өзгертуге болады. Сценаристер де басқа сценарийлерді жүктей алады.', 'Потом можно изменить в профиле. Сценаристы тоже могут скачивать чужие сценарии.', 'You can change this later in your profile. Screenwriters can download scripts too.'],
+  err_type: ['Оқырман немесе сценарист екеніңізді таңдаңыз', 'Выберите: читатель или сценарист', 'Choose reader or screenwriter'],
   occupation: ['Қызметіңіз', 'Чем вы занимаетесь', 'What you do'],
   optional: ['міндетті емес', 'необязательно', 'optional'],
   choose: ['Таңдаңыз', 'Выберите', 'Choose'],
@@ -301,6 +308,8 @@ const dict = {
   a_editAuthor: ['Авторды өзгерту', 'Изменить автора', 'Edit writer'],
   a_onSite: ['Сайтта ашу', 'Открыть на сайте', 'View on site'],
   a_bio: ['Өмірбаяны', 'Биография', 'Biography'],
+  a_type: ['Кім ретінде', 'Кто', 'Joined as'],
+  a_writers: ['Сценаристер', 'Сценаристов', 'Screenwriters'],
   a_name: ['Аты-жөні', 'Имя', 'Name'],
   a_role: ['Рөлі', 'Роль', 'Role'],
   a_block: ['Бұғаттау', 'Заблокировать', 'Block'],
@@ -370,6 +379,7 @@ export function tr(lang: Lang, key: Key, vars: Record<string, string | number> =
   return dict[key][langs.indexOf(lang)]!.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
 }
 
+export const accountTypes = ['reader', 'writer'] as const;
 export const occupations = ['student', 'screenwriter', 'director', 'producer', 'actor', 'teacher', 'researcher', 'other'];
 export const genres = ['drama', 'comedy', 'history', 'thriller', 'crime', 'family', 'romance', 'adventure', 'horror', 'fantasy'];
 export const formats = ['feature', 'short', 'series', 'animation', 'documentary'];

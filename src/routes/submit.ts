@@ -115,6 +115,8 @@ export default async function submitRoutes(app: FastifyInstance) {
               where id = $1 and status = 'needs_info' and withdrawn_at is null returning *`, [existing.id, ...vals], db)
           : await one(`insert into submissions (user_id, ${cols.join(', ')}) values ($1, ${cols.map((_, i) => `$${i + 2}`).join(', ')}) returning *`, [req.user!.id, ...vals], db);
         if (!result) throw new HttpError(409);
+        // Читатель, который предложил сценарий, становится сценаристом.
+        if (!existing) await db.query(`update users set account_type = 'writer' where id = $1`, [req.user!.id]);
         await db.query('insert into submission_events (submission_id, actor_id, by_team, status, comment) values ($1,$2,false,$3,$4)', [result.id, req.user!.id, result.status, f.str('answer', 2000)]);
         return result;
       });
