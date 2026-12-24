@@ -224,6 +224,7 @@ export default async function accountRoutes(app: FastifyInstance) {
         <section class="narrow"><h2>${t('myData')}</h2>
           <ul class="plain">${consents.map((c) => html`<li>${t(`a_consent_${c.kind}` as Key)}. ${t('consentGiven', { date: formatDate(c.granted_at, req.lang) })}</li>`)}</ul>
           <p>${t('exportMyDataText')}</p><a class="btn quiet" href="${base}/account/data">${t('exportMyData')}</a>
+          <form method="post" action="${base}/logout" class="out"><button class="btn quiet">${t('logout')}</button></form>
           <details class="danger"${e.password && html` open`}><summary>${t('deleteAccount')}</summary><p>${t('deleteText')}</p>
             <form method="post" action="${base}/account/delete" class="form">${field('password', t('deleteConfirm'), { type: 'password', required: true, autocomplete: 'current-password', error: e.password })}
             <button class="btn red">${t('deleteAccount')}</button></form></details></section>`, { title: t('account'), noindex: true });

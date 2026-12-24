@@ -20,4 +20,20 @@ addEventListener('pageshow', () => { for (const b of document.querySelectorAll('
 
 // На широком экране фильтры каталога сразу раскрыты.
 const more = document.querySelector('.filters .more');
-if (more && matchMedia('(min-width: 52.01rem)').matches) more.open = true;
+if (more && matchMedia('(min-width: 54.01rem)').matches) more.open = true;
+
+// Панель вкладок сжимается при прокрутке вниз и раскрывается при прокрутке вверх, как в iOS.
+let lastY = scrollY;
+addEventListener('scroll', () => {
+  if (Math.abs(scrollY - lastY) < 8) return;
+  document.querySelector('.tabbar')?.classList.toggle('small', scrollY > lastY && scrollY > 80);
+  lastY = scrollY;
+}, { passive: true });
+
+// Постер плавно перелетает из каталога на страницу сценария.
+addEventListener('click', (e) => {
+  const poster = e.target.closest?.('.grid a, .shelf a')?.querySelector('.cover');
+  if (!poster) return;
+  poster.style.viewTransitionName = 'poster';
+  setTimeout(() => { poster.style.viewTransitionName = ''; }, 1500);
+});

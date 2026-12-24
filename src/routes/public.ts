@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { art, steppe, timeOfDay } from '../art.ts';
 import { many, one, pool } from '../db.ts';
 import { html, paragraphs } from '../html.ts';
 import { formats, genres, isLang, type Key, pick, scriptLanguages } from '../i18n.ts';
@@ -6,37 +7,35 @@ import { legalPage } from '../legal.ts';
 import { findScripts, libraryHasDemo, scriptSelect } from '../scripts.ts';
 import { openFile } from '../storage.ts';
 import { attachment, HttpError, pageNumber, type Req, send, translator } from '../web.ts';
-import { authorNames, cover, field, layout, options, pager, scriptGrid, select } from '../views.ts';
+import { cover, field, layout, options, pager, scriptGrid, select } from '../views.ts';
 
 const PER_PAGE = 12;
 
 export default async function publicRoutes(app: FastifyInstance) {
   app.get('/', async (req: Req, reply) => {
     const t = translator(req.lang), base = `/${req.lang}`;
-    const [{ rows, total }, counts, hasDemo, sample] = await Promise.all([
-      findScripts({}, 1, 6),
+    const [{ rows, total }, counts, hasDemo] = await Promise.all([
+      findScripts({}, 1, 10),
       many('select g, count(*) as n from scripts, unnest(genres) g where published_at is not null group by g order by n desc, g'),
       libraryHasDemo(),
-      // Страница сценария на первом экране: последний фрагмент из библиотеки, по возможности на языке интерфейса.
-      one(`${scriptSelect} where s.published_at is not null and s.excerpt <> '' order by (s.language = $1) desc, s.published_at desc limit 1`, [req.lang]),
     ]);
     return send(reply, layout(req, html`
-      <section class="hero"><div>
+      <section class="hero t-${timeOfDay()}">${steppe()}<div class="hero-text">
         <h1>${t('heroTitle')}</h1>
         <p>${t('heroText')}</p>
         <form action="${base}/library" role="search">
           <input type="search" name="q" aria-label="${t('searchPlaceholder')}" placeholder="${t('searchPlaceholder')}" maxlength="100">
           <button class="btn">${t('search')}</button>
         </form></div>
-        ${sample && html`<a class="sheet" href="${base}/scripts/${sample.slug}">${sample.is_demo && html`<span class="tag">${t('demo')}</span>`}<span class="sheet-text">${sample.excerpt}</span><span class="sheet-by">${pick(sample, 'title', req.lang)}, ${authorNames(sample, req)}</span></a>`}
+        ${rows[0] && html`<a class="screen" href="${base}/scripts/${rows[0].slug}">${art(rows[0].genres[0], rows[0].slug)}${rows[0].is_demo && html`<span class="tag">${t('demo')}</span>`}<span class="screen-text"><span>${t('onScreen')}</span><strong>${pick(rows[0], 'title', req.lang)}</strong></span></a>`}
       </section>
       ${hasDemo && html`<p class="note">${t('demoLibrary')}</p>`}
       <section>
         <div class="head"><h2>${t('newest')}</h2>${total > 0 && html`<a href="${base}/library">${t('allScripts')} (${total})</a>`}</div>
-        ${rows.length ? scriptGrid(rows, req) : html`<p class="empty">${t('emptyLibrary')}</p>`}
+        ${rows.length ? scriptGrid(rows, req, true) : html`<p class="empty">${t('emptyLibrary')}</p>`}
       </section>
       ${counts.length > 0 && html`<section><h2>${t('byGenre')}</h2>
-        <ul class="genres">${counts.map((c) => html`<li><a class="g-${c.g}" href="${base}/library?genre=${c.g}">${t(`g_${c.g}` as Key)} <span>${c.n}</span></a></li>`)}</ul></section>`}
+        <ul class="genres">${counts.map((c) => html`<li><a href="${base}/library?genre=${c.g}">${art(c.g, `genre-${c.g}`)}<strong>${t(`g_${c.g}` as Key)}</strong><span>${c.n}</span></a></li>`)}</ul></section>`}
       <section class="offer">
         <h2>${t('submitTitle')}</h2>
         <div><p>${t('submitText')}</p><a class="btn" href="${base}/submit">${t('submitNav')}</a></div>
@@ -94,7 +93,7 @@ export default async function publicRoutes(app: FastifyInstance) {
     const verified = !!req.user?.email_verified_at;
     return send(reply, layout(req, html`
       ${s.is_demo && html`<p class="note">${t('demoScript')}</p>`}
-      <article class="script">
+      <div class="ambient">${art(s.genres[0], s.slug)}</div><article class="script">
         <div class="side">
           ${cover(s, req)}
           <form method="post" action="${base}/scripts/${s.slug}/download"><button class="btn">${t('downloadPdf')}</button></form>

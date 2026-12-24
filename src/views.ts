@@ -1,3 +1,4 @@
+import { art } from './art.ts';
 import type { Row } from './db.ts';
 import { html, Html } from './html.ts';
 import { isKey, type Key, langNames, langs, pick } from './i18n.ts';
@@ -11,6 +12,15 @@ const switchLang = (req: Req, lang: string) => {
   const q = new URLSearchParams(query);
   for (const k of ['ok', 'err']) q.delete(k);
   return path!.replace(/^\/[a-z]{2}(?=\/|$)/, `/${lang}`) + (q.size ? `?${q}` : '');
+};
+
+const icon = (d: string) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const icons = {
+  home: icon('M4 11l8-7 8 7v8a1.500 1.500 0 0 1-1.500 1.500H15v-6H9v6H5.500A1.500 1.500 0 0 1 4 19Z'),
+  library: icon('M5 4h3v16H5ZM10.500 4h3v16h-3ZM16 5l2.900-.8 3.600 15-2.900.8Z'),
+  plus: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v8M8 12h8'),
+  person: icon('M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.500 20.500c.6-4 3.700-6 7.500-6s6.900 2 7.500 6'),
+  admin: icon('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.800a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400ZM9 14.800a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400Z'),
 };
 
 export function layout(req: Req, body: Html, { title, description, noindex }: PageOptions = {}): Html {
@@ -33,11 +43,15 @@ export function layout(req: Req, body: Html, { title, description, noindex }: Pa
     : html`<a href="${base}/login"${at('/login')}>${t('login')}</a>
         <a href="${base}/register"${at('/register')}>${t('register')}</a>`;
   const langLinks = langs.map((l) => html`<a href="${switchLang(req, l)}" hreflang="${l}" lang="${l}"${l === req.lang ? html` aria-current="true"` : ''} title="${langNames[l]}">${{ kk: 'Қаз', ru: 'Рус', en: 'Eng' }[l]}</a>`);
+  const path = req.url.split('?')[0]!;
+  const tabs: [string, Html, string][] = [['', icons.home, t('tabHome')], ['/library', icons.library, t('library')], ['/submit', icons.plus, t('tabSubmit')],
+    ...(isTeam(req.user) ? [['/admin', icons.admin, t('tabAdmin')] as [string, Html, string]] : []),
+    req.user ? ['/account', icons.person, t('tabAccount')] : ['/login', icons.person, t('login')]];
   return html`<!doctype html>
 <html lang="${req.lang}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title ? `${title} | ${name}` : name}</title>
 ${description && html`<meta name="description" content="${description}">`}
 ${noindex
@@ -49,12 +63,11 @@ ${noindex
 </head>
 <body>
 <a class="skip" href="#main">${t('skip')}</a>
-<header class="top">
+<header class="top glass">
   <a class="brand" href="${base}">Qazaq Script Library</a>
   <nav class="desk">${nav}</nav>
   <div class="desk personal">${personal}</div>
   <div class="langs desk">${langLinks}</div>
-  <details class="mob"><summary>${t('menu')}</summary><div>${nav}${personal}<div class="langs">${langLinks}</div></div></details>
 </header>
 <main id="main">
 ${flash('ok')}${flash('err')}
@@ -66,26 +79,26 @@ ${body}
   <a href="${base}/terms">${t('terms')}</a>
   <a href="${base}/privacy">${t('privacy')}</a>
 </footer>
+<nav class="tabbar glass" aria-label="${t('menu')}">${tabs.map(([p, icon, label]) => html`<a href="${base}${p}"${(p ? at(p) : path === base) && html` aria-current="page"`}>${icon}<span>${label}</span></a>`)}</nav>
 </body>
 </html>`;
 }
 
-/** Обложка: лист цветной бумаги, которой в кино помечают редакции сценария. Цвет задаёт жанр. */
+/** Постер: рисованная сцена, название и автор. */
 export const cover = (s: Row, req: Req) => {
   const t = translator(req.lang);
-  return html`<span class="cover g-${s.genres[0]}">
+  return html`<span class="cover">${art(s.genres[0], s.slug)}
     ${s.is_demo && html`<span class="tag">${t('demo')}</span>`}
     <span class="cover-title">${pick(s, 'title', req.lang)}</span>
-    <span class="cover-kind">${t('screenplay')}</span>
     <span class="cover-by">${authorNames(s, req)}</span>
   </span>`;
 };
 
 export const authorNames = (s: Row, req: Req) => (s.authors as Row[]).map((a) => pick(a, 'name', req.lang)).join(', ');
 
-export const scriptGrid = (scripts: Row[], req: Req) => {
+export const scriptGrid = (scripts: Row[], req: Req, shelf = false) => {
   const t = translator(req.lang);
-  return html`<ul class="grid">${scripts.map((s) => html`<li>
+  return html`<ul class="${shelf ? 'shelf' : 'grid'}">${scripts.map((s) => html`<li>
     <a href="/${req.lang}/scripts/${s.slug}">${cover(s, req)}
       <span class="under"><strong>${pick(s, 'title', req.lang)}</strong>
       <span>${s.film_year}, ${t(`g_${s.genres[0]}` as Key).toLowerCase()}</span></span></a>

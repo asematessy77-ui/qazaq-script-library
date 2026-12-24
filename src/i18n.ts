@@ -14,6 +14,11 @@ const dict = {
   register: ['Тіркелу', 'Регистрация', 'Sign up'],
   account: ['Жеке кабинет', 'Кабинет', 'Account'],
   adminPanel: ['Басқару', 'Управление', 'Admin'],
+  tabHome: ['Басты', 'Главная', 'Home'],
+  tabSubmit: ['Ұсыну', 'Подать', 'Submit'],
+  tabAccount: ['Кабинет', 'Кабинет', 'Account'],
+  tabAdmin: ['Админ', 'Админ', 'Admin'],
+  onScreen: ['Қазір экранда', 'Сейчас на экране', 'Now showing'],
   menu: ['Мәзір', 'Меню', 'Menu'],
   terms: ['Пайдалану шарттары', 'Условия использования', 'Terms of use'],
   privacy: ['Құпиялық саясаты', 'Политика конфиденциальности', 'Privacy policy'],
@@ -62,7 +67,6 @@ const dict = {
   pageOf: ['{n} / {m} бет', 'Страница {n} из {m}', 'Page {n} of {m}'],
 
   // Карточка
-  screenplay: ['сценарий', 'сценарий', 'screenplay'],
   author: ['Автор', 'Автор', 'Writer'],
   authors: ['Сценарий авторлары', 'Авторы сценария', 'Written by'],
   director: ['Режиссёр', 'Режиссёр', 'Director'],
