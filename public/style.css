@@ -60,7 +60,7 @@ footer span{margin-right:auto}footer a{color:var(--muted)}
 .sheet{position:relative;display:block;background:var(--sheet);color:var(--ink);text-decoration:none;padding:3rem 2rem 1.5rem;font:400 .85rem/1.55 var(--mono);box-shadow:0 1px 3px #14171a40}
 .sheet:hover .sheet-by{text-decoration:underline}.sheet .tag{position:absolute;top:0;right:0}
 .sheet-text{display:block;white-space:pre-wrap;max-height:19rem;overflow:hidden}.sheet-by{display:block;margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--line);font:600 .92rem/1.4 var(--text)}
-.hero h1{font-size:clamp(3rem,10vw,7rem);line-height:.92;max-width:11ch;margin-bottom:1.5rem}
+.hero h1{font-size:clamp(3rem,8vw,6.2rem);line-height:.92;max-width:11ch;margin-bottom:1.5rem}
 html[lang=en] .hero h1{max-width:13ch}
 .hero p{font-size:1.2rem;max-width:34rem;margin-bottom:2rem}
 .hero form{display:flex;max-width:40rem}
