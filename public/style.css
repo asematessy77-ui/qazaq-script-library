@@ -189,7 +189,7 @@ th{font-weight:600;color:var(--muted);font-size:.88rem;white-space:nowrap}td{fon
 @media (max-width:30rem){
   .top{padding:0 .3rem 0 1.1rem;gap:.5rem}.brand{font-size:1rem}.top .langs a{padding:.6rem .55rem;font-size:.82rem}
   .grid{grid-template-columns:1fr 1fr;gap:1.5rem 1rem}.grid .cover-title{font-size:1.15rem}.grid .cover{padding:.95rem}.cover-by{font-size:.8rem}
-  .form .pair{grid-template-columns:1fr}
+  .form .pair{grid-template-columns:1fr}.types{gap:.75rem}.types .type{padding:.85rem}.type strong{font-size:1.1rem}.type span{font-size:.86rem}
 }
 @media (prefers-reduced-transparency:reduce){.glass,.hero form{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){.glass{background:var(--card);border-color:var(--ink)}}
