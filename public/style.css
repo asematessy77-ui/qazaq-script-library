@@ -75,7 +75,7 @@ table:has(th:nth-child(4)){min-width:42rem}
 .hero{position:relative;isolation:isolate;overflow:hidden;color:#fff;margin:-6.75rem calc(-1*var(--wrap)) 2.5rem;padding:9.5rem var(--wrap) 9rem;min-height:min(50rem,96vh);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:3rem 4rem;align-items:center}
 .hero>.steppe{z-index:-1}
 .flash+.hero{margin-top:0;padding-top:4rem;border-radius:var(--r);margin-inline:0;padding-inline:clamp(1.25rem,4vw,3rem)}
-.hero h1{font-size:clamp(2.7rem,5.8vw,4.9rem);line-height:1;letter-spacing:-.035em;margin-bottom:1.25rem}
+.hero h1{font-size:clamp(min(11vw,2.7rem),5.3vw,4.5rem);line-height:1;letter-spacing:-.035em;margin-bottom:1.25rem}
 .hero p{font-size:1.25rem;max-width:30rem;margin-bottom:2rem;font-weight:600}
 .hero form{display:flex;max-width:34rem;background:light-dark(#ffffffd9,#1c1c1ed9);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);border:1px solid var(--edge);border-radius:9rem;padding:.35rem;box-shadow:0 14px 40px #0004}
 .hero input{flex:1;min-width:0;background:none;border-radius:9rem;padding-left:1.25rem;font-size:1.05rem}
